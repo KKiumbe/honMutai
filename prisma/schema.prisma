@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A member of the public who has reached the campaign (mostly via WhatsApp).
+model Contact {
+  id        String    @id @default(cuid())
+  phone     String    @unique
+  name      String?
+  ward      String?
+  createdAt DateTime  @default(now())
+  lastInAt  DateTime?
+  messages  Message[]
+}
+
+/// Every piece of public feedback or conversation, from the website or WhatsApp.
+model Message {
+  id         String   @id @default(cuid())
+  channel    String // "web" | "whatsapp"
+  direction  String   @default("in") // "in" | "out"
+  body       String
+  name       String?
+  phone      String?
+  email      String?
+  ward       String?
+  category   String   @default("General")
+  sentiment  String   @default("neutral") // positive | neutral | negative
+  status     String   @default("new") // new | reviewed | actioned | archived | sent | failed
+  adminNote  String?
+  externalId String?  @unique
+  raw        String?
+  createdAt  DateTime @default(now())
+  contactId  String?
+  contact    Contact? @relation(fields: [contactId], references: [id])
+
+  @@index([createdAt])
+  @@index([channel, direction])
+}
+
+model Poll {
+  id        String       @id @default(cuid())
+  question  String
+  active    Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  options   PollOption[]
+  votes     Vote[]
+}
+
+model PollOption {
+  id     String @id @default(cuid())
+  pollId String
+  label  String
+  order  Int
+  poll   Poll   @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes  Vote[]
+}
+
+model Vote {
+  id        String     @id @default(cuid())
+  pollId    String
+  optionId  String
+  channel   String
+  voterKey  String
+  ward      String?
+  createdAt DateTime   @default(now())
+  poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option    PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, voterKey])
+}
+
+/// Public engagements shown on the website timeline.
+model Engagement {
+  id        String   @id @default(cuid())
+  title     String
+  date      DateTime
+  location  String
+  ward      String?
+  category  String
+  summary   String
+  imageUrl  String?
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
